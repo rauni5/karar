@@ -16,11 +16,9 @@
       <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">Safe Audit</span>
     </div>
     <div class="flex items-center space-x-2">
-      <!-- Text Size Buttons -->
       <button id="btn-text-sm" class="px-2 py-1 bg-white border border-slate-300 rounded hover:bg-slate-100" aria-label="Small text">A-</button>
       <button id="btn-text-md" class="px-2 py-1 bg-white border border-slate-300 rounded font-bold hover:bg-slate-100" aria-label="Default text">A</button>
       <button id="btn-text-lg" class="px-2 py-1 bg-white border border-slate-300 rounded font-bold hover:bg-slate-100" aria-label="Large text">A+</button>
-      <!-- High Contrast Toggle -->
       <button id="btn-contrast" class="px-2 py-1 bg-slate-800 text-white rounded hover:bg-slate-700" aria-label="Toggle High Contrast">Contrast</button>
     </div>
   </header>
@@ -63,7 +61,6 @@
         </div>
         <div id="pages-list" class="grid grid-cols-3 gap-2"></div>
 
-        <!-- Language Preference -->
         <div class="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
           <span class="font-medium text-slate-700">Explanation Language:</span>
           <select id="select-language" class="border border-slate-300 rounded-lg p-1 bg-white text-slate-800 text-xs">
@@ -101,11 +98,23 @@
         </button>
       </div>
 
-      <!-- Plain Summary Card -->
-      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-        <div class="flex items-center justify-between mb-2">
+      <!-- Plain Summary & Audio Read-Aloud Card -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
           <h2 class="text-base font-bold text-slate-800">📋 Summary (सरल सारांश)</h2>
+          
+          <!-- Read-Aloud Controls -->
+          <div class="flex items-center space-x-1.5 no-print">
+            <button id="btn-tts-play" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center space-x-1" aria-label="Read summary aloud">
+              <span id="tts-icon">🔊</span> <span id="tts-label">Read Aloud</span>
+            </button>
+            <button id="btn-tts-stop" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs hidden" aria-label="Stop audio">
+              ⏹️ Stop
+            </button>
+          </div>
         </div>
+
+        <div id="tts-voice-notice" class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded border border-amber-200 hidden"></div>
         <p id="res-summary" class="text-sm text-slate-700 leading-relaxed whitespace-pre-line"></p>
       </div>
 

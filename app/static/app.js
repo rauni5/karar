@@ -1,6 +1,8 @@
 // Karar Client-Side Application
 const DEMO_ACCESS_CODE = "karar2026";
 let uploadedFiles = []; // Array of { file: File, previewUrl: string }
+let currentSummaryText = "";
+let currentLanguage = "ne";
 
 // DOM Elements
 const fileInput = document.getElementById("file-input");
@@ -23,6 +25,13 @@ const progressBar = document.getElementById("progress-bar");
 const ariaStatus = document.getElementById("aria-status");
 
 const btnBackUpload = document.getElementById("btn-back-upload");
+
+// TTS Controls
+const btnTtsPlay = document.getElementById("btn-tts-play");
+const btnTtsStop = document.getElementById("btn-tts-stop");
+const ttsIcon = document.getElementById("tts-icon");
+const ttsLabel = document.getElementById("tts-label");
+const ttsVoiceNotice = document.getElementById("tts-voice-notice");
 
 // Accessibility Controls
 document.getElementById("btn-text-sm").onclick = () => { document.body.style.fontSize = "14px"; };
@@ -173,16 +182,17 @@ btnStartAudit.onclick = async () => {
 
     // 4. Generate Accessible Explanation
     updateProgress("Step 4/4: Generating Explanation", "Creating plain-language summary & action steps...", 95);
-    const lang = selectLanguage.value;
+    currentLanguage = selectLanguage.value;
     const explainRes = await fetch("/explain", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Demo-Code": DEMO_ACCESS_CODE },
-      body: JSON.stringify({ language: lang, terms: extractData.terms, flags: checkData.flags }),
+      body: JSON.stringify({ language: currentLanguage, terms: extractData.terms, flags: checkData.flags }),
     });
     if (!explainRes.ok) throw new Error("Explanation generation failed.");
     const explainData = await explainRes.json();
 
     // Render Results
+    currentSummaryText = explainData.summary;
     renderAuditResults(transcribeData, extractData.terms, checkData.flags, explainData);
 
     viewProgress.classList.add("hidden");
@@ -287,7 +297,95 @@ function renderAuditResults(transcript, terms, flags, explain) {
   `).join("");
 }
 
+// Web Speech API / Read-Aloud Accessibility
+let speechUtterance = null;
+
+function setupSpeechSynthesis() {
+  if (!("speechSynthesis" in window)) {
+    btnTtsPlay.classList.add("hidden");
+    return;
+  }
+
+  btnTtsPlay.onclick = () => {
+    if (window.speechSynthesis.speaking) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        ttsIcon.textContent = "⏸️";
+        ttsLabel.textContent = "Pause";
+      } else {
+        window.speechSynthesis.pause();
+        ttsIcon.textContent = "▶️";
+        ttsLabel.textContent = "Resume";
+      }
+      return;
+    }
+
+    if (!currentSummaryText) return;
+
+    window.speechSynthesis.cancel();
+    speechUtterance = new SpeechSynthesisUtterance(currentSummaryText);
+    speechUtterance.rate = 0.9; // Slightly slower for clarity
+
+    const voices = window.speechSynthesis.getVoices();
+    let selectedVoice = null;
+
+    if (currentLanguage === "ne") {
+      selectedVoice = voices.find((v) => v.lang.startsWith("ne")) || voices.find((v) => v.lang.startsWith("hi"));
+      if (!selectedVoice) {
+        ttsVoiceNotice.textContent = "Note: Nepali voice not found in your browser. Using system default.";
+        ttsVoiceNotice.classList.remove("hidden");
+      } else {
+        ttsVoiceNotice.classList.add("hidden");
+      }
+    } else {
+      selectedVoice = voices.find((v) => v.lang.startsWith("en"));
+      ttsVoiceNotice.classList.add("hidden");
+    }
+
+    if (selectedVoice) speechUtterance.voice = selectedVoice;
+
+    speechUtterance.onstart = () => {
+      ttsIcon.textContent = "⏸️";
+      ttsLabel.textContent = "Pause";
+      btnTtsStop.classList.remove("hidden");
+      ariaStatus.textContent = "Audio playback started.";
+    };
+
+    speechUtterance.onend = () => {
+      resetTtsButtons();
+      ariaStatus.textContent = "Audio playback finished.";
+    };
+
+    speechUtterance.onerror = () => {
+      resetTtsButtons();
+    };
+
+    window.speechSynthesis.speak(speechUtterance);
+  };
+
+  btnTtsStop.onclick = () => {
+    window.speechSynthesis.cancel();
+    resetTtsButtons();
+    ariaStatus.textContent = "Audio playback stopped.";
+  };
+}
+
+function resetTtsButtons() {
+  ttsIcon.textContent = "🔊";
+  ttsLabel.textContent = "Read Aloud";
+  btnTtsStop.classList.add("hidden");
+}
+
+window.speechSynthesis.onvoiceschanged = () => {
+  // Populate voices cache
+  window.speechSynthesis.getVoices();
+};
+
+setupSpeechSynthesis();
+
 btnBackUpload.onclick = () => {
+  window.speechSynthesis.cancel();
+  resetTtsButtons();
   viewResults.classList.add("hidden");
   viewUpload.classList.remove("hidden");
 };
