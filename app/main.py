@@ -5,8 +5,22 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.gemini import optimize_image_bytes, transcribe_and_classify_pages
-from app.schemas import TranscribeResponse
+from app.gemini import (
+    check_rules_against_contract,
+    extract_contract_terms,
+    generate_contract_explanation,
+    optimize_image_bytes,
+    transcribe_and_classify_pages,
+)
+from app.schemas import (
+    CheckRequest,
+    CheckResponse,
+    ExplainRequest,
+    ExplainResponse,
+    ExtractRequest,
+    ExtractResponse,
+    TranscribeResponse,
+)
 
 DEMO_ACCESS_CODE = os.getenv("DEMO_ACCESS_CODE", "karar2026")
 MAX_PAGES = 10
@@ -86,6 +100,51 @@ async def transcribe_document(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "GEMINI_ERROR", "message": str(e)},
+        )
+
+
+@app.post("/extract", response_model=ExtractResponse)
+def extract_terms(
+    req: ExtractRequest,
+    _: bool = Depends(verify_demo_code),
+):
+    try:
+        result = extract_contract_terms(req.transcript)
+        return result
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": True, "code": "EXTRACT_ERROR", "message": str(e)},
+        )
+
+
+@app.post("/check", response_model=CheckResponse)
+def audit_contract_rules(
+    req: CheckRequest,
+    _: bool = Depends(verify_demo_code),
+):
+    try:
+        result = check_rules_against_contract(req.transcript, req.terms)
+        return result
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": True, "code": "CHECK_ERROR", "message": str(e)},
+        )
+
+
+@app.post("/explain", response_model=ExplainResponse)
+def explain_contract(
+    req: ExplainRequest,
+    _: bool = Depends(verify_demo_code),
+):
+    try:
+        result = generate_contract_explanation(req.terms, req.flags, language=req.language)
+        return result
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": True, "code": "EXPLAIN_ERROR", "message": str(e)},
         )
 
 
