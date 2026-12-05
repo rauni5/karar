@@ -75,3 +75,20 @@ class ExplainResponse(BaseModel):
     questions_to_ask: List[str] = Field(description="3-5 clear questions the worker should ask the agent before signing")
     next_steps: List[str] = Field(description="Actionable next steps for the worker and family")
     help_contacts: List[Dict[str, Any]] = Field(default_factory=list, description="Official support contacts")
+
+
+class QuoteRef(BaseModel):
+    quote: str = Field(description="Exact verbatim quote from the contract")
+    page: int = Field(description="Page number")
+
+
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=2, description="User question about the contract")
+    transcript: List[PageTranscript] = Field(..., min_length=1, description="Contract page transcripts")
+    language: str = Field(default="ne", description="Response language: 'ne' or 'en'")
+
+
+class AskResponse(BaseModel):
+    answer: str = Field(description="Grounded factual answer or refusal message")
+    quotes: List[QuoteRef] = Field(default_factory=list, description="Supporting verbatim quotes verified in code")
+    refusal: bool = Field(default=False, description="True if refusing to give legal advice or answer ungrounded speculation")

@@ -1,6 +1,7 @@
 // Karar Client-Side Application
 const DEMO_ACCESS_CODE = "karar2026";
 let uploadedFiles = []; // Array of { file: File, previewUrl: string }
+let currentTranscriptPages = [];
 let currentSummaryText = "";
 let currentLanguage = "ne";
 
@@ -32,6 +33,13 @@ const btnTtsStop = document.getElementById("btn-tts-stop");
 const ttsIcon = document.getElementById("tts-icon");
 const ttsLabel = document.getElementById("tts-label");
 const ttsVoiceNotice = document.getElementById("tts-voice-notice");
+
+// Ask-Lite Controls
+const inputAskQuery = document.getElementById("input-ask-query");
+const btnSubmitAsk = document.getElementById("btn-submit-ask");
+const askResponseBox = document.getElementById("ask-response-box");
+const askAnswerText = document.getElementById("ask-answer-text");
+const askQuotesContainer = document.getElementById("ask-quotes-container");
 
 // Accessibility Controls
 document.getElementById("btn-text-sm").onclick = () => { document.body.style.fontSize = "14px"; };
@@ -159,6 +167,8 @@ btnStartAudit.onclick = async () => {
       viewUpload.classList.remove("hidden");
       return;
     }
+
+    currentTranscriptPages = transcribeData.pages;
 
     // 2. Extract Terms
     updateProgress("Step 2/4: Extracting Key Terms", "Extracting 12 structured terms & verifying quotes...", 50);
@@ -297,6 +307,48 @@ function renderAuditResults(transcript, terms, flags, explain) {
   `).join("");
 }
 
+// Ask-Lite Event Handler
+btnSubmitAsk.onclick = async () => {
+  const query = inputAskQuery.value.trim();
+  if (!query || currentTranscriptPages.length === 0) return;
+
+  btnSubmitAsk.disabled = true;
+  btnSubmitAsk.textContent = "Asking...";
+
+  try {
+    const res = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Demo-Code": DEMO_ACCESS_CODE },
+      body: JSON.stringify({
+        question: query,
+        transcript: currentTranscriptPages,
+        language: currentLanguage,
+      }),
+    });
+    if (!res.ok) throw new Error("Q&A query failed.");
+    const data = await res.json();
+
+    askAnswerText.textContent = data.answer;
+    askQuotesContainer.innerHTML = "";
+
+    if (data.quotes && data.quotes.length > 0) {
+      data.quotes.forEach((q) => {
+        const qEl = document.createElement("blockquote");
+        qEl.className = "p-1.5 bg-indigo-50/80 rounded border-l-2 border-indigo-400 italic font-mono text-[11px] text-indigo-900";
+        qEl.textContent = `"${q.quote}" (Page ${q.page})`;
+        askQuotesContainer.appendChild(qEl);
+      });
+    }
+
+    askResponseBox.classList.remove("hidden");
+  } catch (err) {
+    alert("Error asking question: " + err.message);
+  } finally {
+    btnSubmitAsk.disabled = false;
+    btnSubmitAsk.textContent = "Ask";
+  }
+};
+
 // Web Speech API / Read-Aloud Accessibility
 let speechUtterance = null;
 
@@ -324,7 +376,7 @@ function setupSpeechSynthesis() {
 
     window.speechSynthesis.cancel();
     speechUtterance = new SpeechSynthesisUtterance(currentSummaryText);
-    speechUtterance.rate = 0.9; // Slightly slower for clarity
+    speechUtterance.rate = 0.9;
 
     const voices = window.speechSynthesis.getVoices();
     let selectedVoice = null;
@@ -377,7 +429,6 @@ function resetTtsButtons() {
 }
 
 window.speechSynthesis.onvoiceschanged = () => {
-  // Populate voices cache
   window.speechSynthesis.getVoices();
 };
 
@@ -386,6 +437,8 @@ setupSpeechSynthesis();
 btnBackUpload.onclick = () => {
   window.speechSynthesis.cancel();
   resetTtsButtons();
+  askResponseBox.classList.add("hidden");
+  inputAskQuery.value = "";
   viewResults.classList.add("hidden");
   viewUpload.classList.remove("hidden");
 };

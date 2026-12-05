@@ -9,11 +9,13 @@ from google.genai import types
 from pydantic import ValidationError
 from app.rules import OFFICIAL_CONTACTS, OFFICIAL_RULES
 from app.schemas import (
+    AskResponse,
     CheckResponse,
     ContractTerms,
     ExplainResponse,
     ExtractResponse,
     PageTranscript,
+    QuoteRef,
     RuleFlag,
     TranscribeResponse,
 )
@@ -136,7 +138,6 @@ def extract_contract_terms(transcript: List[PageTranscript]) -> ExtractResponse:
         response = run_gemini_with_retry(lambda: _call(extra_instruction=str(ve)))
         extract_res = ExtractResponse.model_validate_json(response.text)
 
-    # Drop hallucinated quotes
     validated_terms_dict = extract_res.terms.model_dump()
     for field_name, term_data in validated_terms_dict.items():
         if term_data:
@@ -147,7 +148,6 @@ def extract_contract_terms(transcript: List[PageTranscript]) -> ExtractResponse:
 
 
 def check_rules_against_contract(transcript: List[PageTranscript], terms: ContractTerms) -> CheckResponse:
-    """Evaluates the contract transcript and terms against the 7 official red-flag rules."""
     client = get_gemini_client()
     page_map = {p.page: p.text for p in transcript}
     transcript_text = "\n\n".join([f"=== PAGE {p.page} ===\n{p.text}" for p in transcript])
@@ -186,7 +186,6 @@ def check_rules_against_contract(transcript: List[PageTranscript], terms: Contra
     response = run_gemini_with_retry(_call)
     check_res = CheckResponse.model_validate_json(response.text)
 
-    # Hard safety rule: Verify quotes in code
     for flag in check_res.flags:
         if flag.quote:
             page = flag.page if flag.page is not None else 1
@@ -203,9 +202,7 @@ def generate_contract_explanation(
     flags: List[RuleFlag],
     language: str = "ne",
 ) -> ExplainResponse:
-    """Generates an accessible, grade-6 level summary in Nepali or English with actionable questions and next steps."""
     client = get_gemini_client()
-
     target_lang_name = "Nepali (नेपाली)" if language == "ne" else "English"
 
     system_instruction = (
@@ -240,3 +237,50 @@ def generate_contract_explanation(
     explain_res.language = language
     explain_res.help_contacts = OFFICIAL_CONTACTS
     return explain_res
+
+
+def answer_contract_question(
+    question: str,
+    transcript: List[PageTranscript],
+    language: str = "ne",
+) -> AskResponse:
+    """Answers user queries grounded strictly in the contract transcript and refuses legal advice."""
+    client = get_gemini_client()
+    page_map = {p.page: p.text for p in transcript}
+    transcript_text = "\n\n".join([f"=== PAGE {p.page} ===\n{p.text}" for p in transcript])
+    target_lang = "Nepali (नेपाली)" if language == "ne" else "English"
+
+    system_instruction = (
+        f"You are a contract assistant. Answer the user's question purely based on the provided document transcript in {target_lang}. "
+        "HARD SAFETY RULES:\n"
+        "1. Never give legal advice, legal guarantees, or tell the user whether the contract is legally valid/invalid or whether to sign it.\n"
+        "2. If the user asks for legal conclusions or outside speculation, set refusal=true and explain in {target_lang} that Karar is an information tool, not a lawyer.\n"
+        "3. Every factual claim must be backed by a verbatim quote from the text with its 1-based page number in quotes.\n"
+        "4. If the information is not in the transcript, state that the contract does not mention it."
+    )
+
+    prompt = f"Contract Transcript:\n{transcript_text}\n\nUser Question: {question}"
+
+    def _call():
+        return client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=[prompt],
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=AskResponse,
+                temperature=0.1,
+            ),
+        )
+
+    response = run_gemini_with_retry(_call)
+    ask_res = AskResponse.model_validate_json(response.text)
+
+    # Substring quote verification
+    verified_quotes: List[QuoteRef] = []
+    for q in ask_res.quotes:
+        if verify_quote_in_transcript(q.quote, q.page, page_map):
+            verified_quotes.append(q)
+
+    ask_res.quotes = verified_quotes
+    return ask_res

@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.gemini import (
+    answer_contract_question,
     check_rules_against_contract,
     extract_contract_terms,
     generate_contract_explanation,
@@ -13,6 +14,8 @@ from app.gemini import (
     transcribe_and_classify_pages,
 )
 from app.schemas import (
+    AskRequest,
+    AskResponse,
     CheckRequest,
     CheckResponse,
     ExplainRequest,
@@ -145,6 +148,21 @@ def explain_contract(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "EXPLAIN_ERROR", "message": str(e)},
+        )
+
+
+@app.post("/ask", response_model=AskResponse)
+def ask_contract_question(
+    req: AskRequest,
+    _: bool = Depends(verify_demo_code),
+):
+    try:
+        result = answer_contract_question(req.question, req.transcript, language=req.language)
+        return result
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": True, "code": "ASK_ERROR", "message": str(e)},
         )
 
 
