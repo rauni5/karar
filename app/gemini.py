@@ -12,7 +12,9 @@ from pydantic import ValidationError
 from app.rules import OFFICIAL_CONTACTS, OFFICIAL_RULES
 
 logger = logging.getLogger("karar")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+# --- UPDATED TO GEMINI 4 ---
+GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-4-hydrogen"
+
 from app.schemas import (
     AskResponse,
     CheckResponse,
@@ -65,7 +67,8 @@ def run_gemini_with_retry(fn, max_retries: int = 5, initial_delay: float = 1.0):
 
 
 def call_models_with_fallback(client: genai.Client, contents, config):
-    models = [GEMINI_MODEL, "gemini-3.8-flash", "gemini-flash-lite-latest"]
+    # --- UPDATED FALLBACK LIST ---
+    models = [GEMINI_MODEL, "gemini-4-hydrogen", "gemini-4-carbon"]
     seen = set()
     ordered_models = []
     for m in models:
