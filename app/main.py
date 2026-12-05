@@ -1,10 +1,16 @@
 import os
-from fastapi import FastAPI, Header, HTTPException, status
+from typing import List
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.gemini import optimize_image_bytes, transcribe_and_classify_pages
+from app.schemas import TranscribeResponse
+
 DEMO_ACCESS_CODE = os.getenv("DEMO_ACCESS_CODE", "karar2026")
+MAX_PAGES = 10
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 app = FastAPI(
     title="Karar API",
@@ -21,11 +27,6 @@ app.add_middleware(
 )
 
 
-@app.get("/health")
-def health_check():
-    return {"status": "ok", "service": "karar-api", "version": "0.1.0"}
-
-
 def verify_demo_code(x_demo_code: str = Header(None)):
     if DEMO_ACCESS_CODE and x_demo_code != DEMO_ACCESS_CODE:
         raise HTTPException(
@@ -35,7 +36,59 @@ def verify_demo_code(x_demo_code: str = Header(None)):
     return True
 
 
-# Mount static frontend
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "service": "karar-api", "version": "0.1.0"}
+
+
+@app.post("/transcribe", response_model=TranscribeResponse)
+async def transcribe_document(
+    files: List[UploadFile] = File(...),
+    _: bool = Depends(verify_demo_code),
+):
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": True, "code": "NO_FILES", "message": "No files uploaded"},
+        )
+
+    if len(files) > MAX_PAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": True, "code": "TOO_MANY_PAGES", "message": f"Maximum {MAX_PAGES} pages allowed"},
+        )
+
+    processed_pages = []
+    for file in files:
+        content = await file.read()
+        if len(content) > MAX_FILE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"error": True, "code": "FILE_TOO_LARGE", "message": f"{file.filename} exceeds 10MB limit"},
+            )
+
+        mime_type = file.content_type or "image/jpeg"
+        if mime_type.startswith("image/"):
+            optimized_bytes, mime_type = optimize_image_bytes(content)
+            processed_pages.append((optimized_bytes, mime_type))
+        elif mime_type == "application/pdf":
+            processed_pages.append((content, mime_type))
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"error": True, "code": "UNSUPPORTED_TYPE", "message": f"Unsupported file type: {mime_type}"},
+            )
+
+    try:
+        result = transcribe_and_classify_pages(processed_pages)
+        return result
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": True, "code": "GEMINI_ERROR", "message": str(e)},
+        )
+
+
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
