@@ -1,6 +1,7 @@
 import os
 from typing import List
 from dotenv import load_dotenv
+from pydantic import BaseModel
 
 load_dotenv()
 
@@ -17,6 +18,7 @@ from app.gemini import (
     optimize_image_bytes,
     transcribe_and_classify_pages,
 )
+from app.scanner import find_flags
 from app.schemas import (
     AskRequest,
     AskResponse,
@@ -143,6 +145,21 @@ def audit_contract_rules(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "CHECK_ERROR", "message": str(e)},
+        )
+
+
+class ScanRequest(BaseModel):
+    transcript: str
+
+@app.post("/scan")
+def scan_contract_locally(req: ScanRequest):
+    try:
+        flags = find_flags(req.transcript)
+        return {"flags": flags}
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": True, "message": str(e)},
         )
 
 

@@ -51,12 +51,19 @@ const contrastLabel = document.getElementById("contrast-label");
 function setTextSize(size, activeBtn) {
   document.documentElement.style.fontSize = size;
   [btnTextSm, btnTextMd, btnTextLg].forEach((b) => {
-    b.classList.remove("bg-emerald-600", "text-white", "font-bold", "bg-slate-200");
+    b.classList.remove(
+      "bg-emerald-600",
+      "text-white",
+      "font-bold",
+      "bg-slate-200",
+    );
     b.classList.add("text-slate-700");
   });
   activeBtn.classList.remove("text-slate-700");
   activeBtn.classList.add("bg-emerald-600", "text-white", "font-bold");
-  try { localStorage.setItem("karar_text_size", size); } catch (e) {}
+  try {
+    localStorage.setItem("karar_text_size", size);
+  } catch (e) {}
 }
 
 btnTextSm.onclick = () => setTextSize("13px", btnTextSm);
@@ -78,7 +85,9 @@ function updateContrastState(isHigh) {
 btnContrast.onclick = () => {
   const isHigh = !document.body.classList.contains("high-contrast");
   updateContrastState(isHigh);
-  try { localStorage.setItem("karar_high_contrast", isHigh ? "true" : "false"); } catch (e) {}
+  try {
+    localStorage.setItem("karar_high_contrast", isHigh ? "true" : "false");
+  } catch (e) {}
 };
 
 // Restore saved accessibility preferences
@@ -95,7 +104,9 @@ try {
 // File Selection & Client-Side Resizing
 btnSelectFiles.onclick = () => fileInput.click();
 btnAddMore.onclick = () => fileInput.click();
-dropzone.onclick = (e) => { if (e.target !== btnSelectFiles) fileInput.click(); };
+dropzone.onclick = (e) => {
+  if (e.target !== btnSelectFiles) fileInput.click();
+};
 
 fileInput.onchange = async (e) => {
   const newFiles = Array.from(e.target.files);
@@ -107,7 +118,10 @@ fileInput.onchange = async (e) => {
     if (file.type.startsWith("image/")) {
       const resizedBlob = await resizeImageClientSide(file, 2000);
       const previewUrl = URL.createObjectURL(resizedBlob);
-      uploadedFiles.push({ file: new File([resizedBlob], file.name, { type: "image/jpeg" }), previewUrl });
+      uploadedFiles.push({
+        file: new File([resizedBlob], file.name, { type: "image/jpeg" }),
+        previewUrl,
+      });
     } else {
       uploadedFiles.push({ file, previewUrl: "" });
     }
@@ -152,7 +166,8 @@ function renderPagePreviews() {
 
   uploadedFiles.forEach((item, index) => {
     const card = document.createElement("div");
-    card.className = "relative border rounded-lg p-1 bg-slate-100 text-center text-xs";
+    card.className =
+      "relative border rounded-lg p-1 bg-slate-100 text-center text-xs";
     if (item.previewUrl) {
       card.innerHTML = `
         <img src="${item.previewUrl}" class="h-20 w-full object-cover rounded mb-1" />
@@ -160,12 +175,13 @@ function renderPagePreviews() {
       `;
     } else {
       card.innerHTML = `
-        <div class="h-20 flex items-center justify-center font-bold text-slate-500">📄 PDF</div>
+        <div class="h-20 flex items-center justify-center font-bold text-slate-500"><i class="fa-solid fa-file-pdf text-2xl"></i></div>
         <span>Page ${index + 1}</span>
       `;
     }
     const delBtn = document.createElement("button");
-    delBtn.className = "absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs";
+    delBtn.className =
+      "absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs";
     delBtn.innerHTML = "×";
     delBtn.onclick = (e) => {
       e.stopPropagation();
@@ -184,7 +200,7 @@ function updateProgress(title, desc, percent) {
   ariaStatus.textContent = `${title}: ${desc}`;
 }
 
-// Pipeline Execution
+// Pipeline Execution (BYPassing /explain API)
 btnStartAudit.onclick = async () => {
   if (uploadedFiles.length === 0) return;
 
@@ -194,7 +210,11 @@ btnStartAudit.onclick = async () => {
 
   try {
     // 1. Transcribe & Classify
-    updateProgress("Step 1/4: Reading Document", "Classifying document & transcribing text...", 25);
+    updateProgress(
+      "Step 1/3: Reading Document",
+      "Classifying document & transcribing text...",
+      25,
+    );
     const formData = new FormData();
     uploadedFiles.forEach((item) => formData.append("files", item.file));
 
@@ -207,53 +227,92 @@ btnStartAudit.onclick = async () => {
     const transcribeData = await transcribeRes.json();
 
     if (!transcribeData.is_contract) {
-      alert(`Rejection: This document is not an employment contract (${transcribeData.document_type}).\n\nReason: ${transcribeData.rejection_reason}`);
+      alert(
+        `Rejection: This document is not an employment contract (${transcribeData.document_type}).\n\nReason: ${transcribeData.rejection_reason}`,
+      );
       viewProgress.classList.add("hidden");
       viewUpload.classList.remove("hidden");
       return;
     }
 
     currentTranscriptPages = transcribeData.pages;
+    const fullTranscriptText = transcribeData.pages
+      .map((p) => p.text)
+      .join("\n");
 
-    // 2. Extract Terms
-    updateProgress("Step 2/4: Extracting Key Terms", "Extracting 12 structured terms & verifying quotes...", 50);
-    const extractRes = await fetch("/extract", {
+    // 2. Local Rule Scan
+    updateProgress(
+      "Step 2/3: Auditing Rules",
+      "Scanning for 7 official red-flag violations...",
+      60,
+    );
+
+    const scanRes = await fetch("/scan", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Demo-Code": DEMO_ACCESS_CODE },
-      body: JSON.stringify({ transcript: transcribeData.pages }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transcript: fullTranscriptText }),
     });
-    if (!extractRes.ok) throw new Error("Contract terms extraction failed.");
-    const extractData = await extractRes.json();
+    if (!scanRes.ok) throw new Error("Local rule scan failed.");
+    const scanData = await scanRes.json();
+    const localFlags = scanData.flags;
 
-    // 3. Safety Checklist Check
-    updateProgress("Step 3/4: Auditing Rules", "Auditing 7 official red-flag safety rules...", 75);
-    const checkRes = await fetch("/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Demo-Code": DEMO_ACCESS_CODE },
-      body: JSON.stringify({ transcript: transcribeData.pages, terms: extractData.terms }),
-    });
-    if (!checkRes.ok) throw new Error("Safety checklist audit failed.");
-    const checkData = await checkRes.json();
-
-    // 4. Generate Accessible Explanation
-    updateProgress("Step 4/4: Generating Explanation", "Creating plain-language summary & action steps...", 95);
+    // 3. Generate Local Summary (No Gemini API needed!)
+    updateProgress(
+      "Step 3/3: Generating Summary",
+      "Creating plain-language summary...",
+      90,
+    );
     currentLanguage = selectLanguage.value;
-    const explainRes = await fetch("/explain", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Demo-Code": DEMO_ACCESS_CODE },
-      body: JSON.stringify({ language: currentLanguage, terms: extractData.terms, flags: checkData.flags }),
-    });
-    if (!explainRes.ok) throw new Error("Explanation generation failed.");
-    const explainData = await explainRes.json();
+
+    let localSummary = "";
+    if (localFlags.length === 0) {
+      localSummary =
+        "This contract looks generally safe. No major red flags were found in our official checklist. However, please still read it carefully before signing.";
+    } else {
+      const criticalCount = localFlags.filter(
+        (f) => f.severity === "critical",
+      ).length;
+      const highCount = localFlags.filter((f) => f.severity === "high").length;
+
+      localSummary = `This contract has ${localFlags.length} major red flag(s) that violate Nepal FEA 2064 or ILO standards. `;
+      if (criticalCount > 0)
+        localSummary += `There are ${criticalCount} CRITICAL violations (like passport retention or forced penalties) that you must resolve before signing. `;
+      if (highCount > 0)
+        localSummary += `There are ${highCount} HIGH risk issues regarding fees or working hours. `;
+      localSummary +=
+        "Please review the detailed 4-box safety checklist below and contact DoFE (1114) immediately.";
+    }
+
+    // Fake the explanation object so the renderer works perfectly
+    const explainData = {
+      summary: localSummary,
+      questions_to_ask: [
+        "Will I get my original passport back immediately?",
+        "Are the visa and flight tickets completely free as per government rules?",
+        "What are the exact working hours and weekly rest days?",
+      ],
+      next_steps: [
+        "Do not sign this contract until the critical red flags are fixed.",
+        "Call the DoFE Hotline (1114) for free legal advice.",
+        "If you are already abroad, contact the Nepali Embassy immediately.",
+      ],
+      help_contacts: [
+        { name: "DoFE Hotline", phone: "1114", role: "Government Complaints" },
+        {
+          name: "Foreign Employment Board",
+          phone: "+977-1-4100600",
+          role: "Rescue & Welfare",
+        },
+      ],
+    };
 
     // Render Results
     currentSummaryText = explainData.summary;
-    renderAuditResults(transcribeData, extractData.terms, checkData.flags, explainData);
+    renderAuditResults(transcribeData, {}, localFlags, explainData);
 
     viewProgress.classList.add("hidden");
     viewResults.classList.remove("hidden");
     ariaStatus.textContent = "Contract audit complete. Results displayed.";
-
   } catch (err) {
     alert("Error: " + err.message);
     viewProgress.classList.add("hidden");
@@ -265,91 +324,123 @@ function renderAuditResults(transcript, terms, flags, explain) {
   // Summary
   document.getElementById("res-summary").textContent = explain.summary;
 
-  // Sourced Flags
+  // Sourced Flags (Your local scanner 4-box format!)
   const flagsContainer = document.getElementById("res-flags");
   flagsContainer.innerHTML = "";
+
+  if (flags.length === 0) {
+    flagsContainer.innerHTML = `
+        <div class="p-4 text-center text-emerald-700 font-bold bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm flex items-center justify-center gap-2">
+          <i class="fa-solid fa-circle-check text-lg"></i>
+          <span>No red flags found in this contract.</span>
+        </div>`;
+  }
+
   flags.forEach((f) => {
     const card = document.createElement("div");
+
+    // Color based on severity
     let statusClass = "border-slate-200 bg-slate-50 text-slate-800";
     let badgeClass = "bg-slate-200 text-slate-800";
-    let icon = "⚪";
+    let icon = '<i class="fa-solid fa-circle-info"></i>';
 
-    if (f.status === "concern") {
+    if (f.severity === "critical") {
+      statusClass = "border-red-300 bg-red-50/50 text-red-900";
+      badgeClass = "bg-red-100 text-red-800 border border-red-300";
+      icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
+    } else if (f.severity === "high") {
       statusClass = "border-amber-300 bg-amber-50/50 text-amber-900";
       badgeClass = "bg-amber-100 text-amber-800 border border-amber-300";
-      icon = "⚠️ Concern";
-    } else if (f.status === "ok") {
-      statusClass = "border-emerald-300 bg-emerald-50/50 text-emerald-900";
-      badgeClass = "bg-emerald-100 text-emerald-800 border border-emerald-300";
-      icon = "✅ Compliant";
+      icon = '<i class="fa-solid fa-circle-exclamation"></i>';
     } else {
-      icon = "ℹ️ " + f.status.toUpperCase();
+      statusClass = "border-blue-300 bg-blue-50/50 text-blue-900";
+      badgeClass = "bg-blue-100 text-blue-800 border border-blue-300";
+      icon = '<i class="fa-solid fa-circle-info"></i>';
     }
 
-    card.className = `p-3 rounded-xl border ${statusClass} text-xs space-y-1.5`;
+    card.className = `p-4 rounded-xl border ${statusClass} text-sm space-y-2 mb-4 shadow-sm`;
+
+    // 4-Box Explainable Format with FontAwesome
     card.innerHTML = `
-      <div class="flex items-center justify-between font-bold">
-        <span>${f.rule_name}</span>
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeClass}">${icon}</span>
+      <div class="flex items-center justify-between font-bold border-b pb-2 mb-2 ${statusClass.split(" ")[0]}">
+        <span class="flex items-center gap-2">
+           ${icon} ${f.violates}
+        </span>
+        <span class="px-2 py-1 rounded-full text-xs font-semibold ${badgeClass} uppercase tracking-wide">${f.severity}</span>
       </div>
-      <p class="text-slate-600">${f.explanation}</p>
-      ${f.quote ? `<blockquote class="p-1.5 bg-white/80 rounded border-l-2 border-slate-400 italic font-mono text-[11px]">"${f.quote}" (Page ${f.page || 1})</blockquote>` : ""}
-      <div class="text-[10px] text-slate-400">Source: ${f.source}</div>
+      
+      <div class="flex items-start gap-2">
+        <i class="fa-solid fa-file-contract mt-1 text-slate-500"></i>
+        <div>
+          <span class="font-bold text-slate-700">Contract says:</span> 
+          <span class="italic text-slate-600">"${f.contract_says}"</span>
+        </div>
+      </div>
+      
+      <div class="flex items-start gap-2">
+        <i class="fa-solid fa-scale-balanced mt-1 text-slate-500"></i>
+        <div>
+          <span class="font-bold text-slate-700">Legal basis:</span> 
+          <span class="text-slate-600">${f.legal_basis}</span>
+        </div>
+      </div>
+      
+      <div class="p-2.5 bg-white/70 rounded-lg border border-slate-200 mt-3 shadow-sm flex items-start gap-2">
+        <i class="fa-solid fa-hand-point-right mt-1 text-emerald-600"></i>
+        <div>
+          <span class="font-bold text-emerald-700">What to do:</span> 
+          <span class="text-slate-800 font-semibold">${f.what_to_do}</span>
+        </div>
+      </div>
     `;
     flagsContainer.appendChild(card);
   });
 
-  // Terms Grid
+  // Terms Grid (Empty since we bypassed extraction)
   const termsContainer = document.getElementById("res-terms");
-  termsContainer.innerHTML = "";
-  const termLabels = {
-    employer: "Employer",
-    job_title: "Job Title",
-    country: "Country",
-    monthly_salary: "Salary",
-    duration: "Contract Duration",
-    hours_and_rest_days: "Hours & Rest",
-    accommodation_food_transport: "Living & Food",
-    fees_charged_to_worker: "Fees / Deductions",
-    passport_or_documents_held: "Passport Retention",
-    termination_penalties: "Termination Terms",
-    dispute_resolution: "Dispute Forum",
-  };
-
-  for (const [key, label] of Object.entries(termLabels)) {
-    const term = terms[key];
-    const item = document.createElement("div");
-    item.className = "p-2 rounded-lg bg-slate-50 border border-slate-200";
-    if (term) {
-      item.innerHTML = `
-        <div class="font-bold text-slate-700">${label}</div>
-        <div class="text-slate-900 font-semibold">${term.value}</div>
-        <div class="text-[10px] text-slate-400 italic truncate">"${term.quote}" (P.${term.page})</div>
-      `;
-    } else {
-      item.innerHTML = `
-        <div class="font-bold text-slate-500">${label}</div>
-        <div class="text-slate-400 italic">Not mentioned in document</div>
-      `;
-    }
-    termsContainer.appendChild(item);
+  if (termsContainer) {
+    termsContainer.innerHTML =
+      "<div class='text-slate-500 italic p-2'>Terms extraction bypassed in fast-scan mode.</div>";
   }
 
   // Recruiter Questions
   const questionsList = document.getElementById("res-questions");
-  questionsList.innerHTML = explain.questions_to_ask.map((q) => `<li>${q}</li>`).join("");
+  if (questionsList && explain.questions_to_ask) {
+    questionsList.innerHTML = explain.questions_to_ask
+      .map(
+        (q) =>
+          `<li class="flex items-start gap-2 mb-1"><i class="fa-solid fa-circle-question mt-1 text-indigo-500"></i> <span>${q}</span></li>`,
+      )
+      .join("");
+  }
 
   // Next Steps
   const stepsList = document.getElementById("res-steps");
-  stepsList.innerHTML = explain.next_steps.map((s) => `<li>${s}</li>`).join("");
+  if (stepsList && explain.next_steps) {
+    stepsList.innerHTML = explain.next_steps
+      .map(
+        (s) =>
+          `<li class="flex items-start gap-2 mb-1"><i class="fa-solid fa-arrow-right mt-1 text-emerald-500"></i> <span>${s}</span></li>`,
+      )
+      .join("");
+  }
 
   // Help Contacts
   const contactsContainer = document.getElementById("res-contacts");
-  contactsContainer.innerHTML = explain.help_contacts.map((c) => `
-    <div>
-      <span class="font-bold">${c.name}:</span> <span class="font-mono text-emerald-800 font-semibold">${c.phone}</span> (${c.role})
-    </div>
-  `).join("");
+  if (contactsContainer && explain.help_contacts) {
+    contactsContainer.innerHTML = explain.help_contacts
+      .map(
+        (c) => `
+        <div class="flex items-start gap-2 mb-2">
+          <i class="fa-solid fa-phone mt-1 text-emerald-600"></i>
+          <div>
+            <span class="font-bold">${c.name}:</span> <span class="font-mono text-emerald-800 font-semibold">${c.phone}</span> (${c.role})
+          </div>
+        </div>
+      `,
+      )
+      .join("");
+  }
 }
 
 // Ask-Lite Event Handler
@@ -363,7 +454,10 @@ btnSubmitAsk.onclick = async () => {
   try {
     const res = await fetch("/ask", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Demo-Code": DEMO_ACCESS_CODE },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Demo-Code": DEMO_ACCESS_CODE,
+      },
       body: JSON.stringify({
         question: query,
         transcript: currentTranscriptPages,
@@ -379,7 +473,8 @@ btnSubmitAsk.onclick = async () => {
     if (data.quotes && data.quotes.length > 0) {
       data.quotes.forEach((q) => {
         const qEl = document.createElement("blockquote");
-        qEl.className = "p-1.5 bg-indigo-50/80 rounded border-l-2 border-indigo-400 italic font-mono text-[11px] text-indigo-900";
+        qEl.className =
+          "p-1.5 bg-indigo-50/80 rounded border-l-2 border-indigo-400 italic font-mono text-[11px] text-indigo-900";
         qEl.textContent = `"${q.quote}" (Page ${q.page})`;
         askQuotesContainer.appendChild(qEl);
       });
@@ -427,9 +522,12 @@ function setupSpeechSynthesis() {
     let selectedVoice = null;
 
     if (currentLanguage === "ne") {
-      selectedVoice = voices.find((v) => v.lang.startsWith("ne")) || voices.find((v) => v.lang.startsWith("hi"));
+      selectedVoice =
+        voices.find((v) => v.lang.startsWith("ne")) ||
+        voices.find((v) => v.lang.startsWith("hi"));
       if (!selectedVoice) {
-        ttsVoiceNotice.textContent = "Note: Nepali voice not found in your browser. Using system default.";
+        ttsVoiceNotice.textContent =
+          "Note: Nepali voice not found in your browser. Using system default.";
         ttsVoiceNotice.classList.remove("hidden");
       } else {
         ttsVoiceNotice.classList.add("hidden");
