@@ -49,17 +49,19 @@ const btnContrast = document.getElementById("btn-contrast");
 const contrastLabel = document.getElementById("contrast-label");
 
 function setTextSize(size, activeBtn) {
-  document.body.style.fontSize = size;
+  document.documentElement.style.fontSize = size;
   [btnTextSm, btnTextMd, btnTextLg].forEach((b) => {
-    b.classList.remove("bg-slate-200", "font-bold");
+    b.classList.remove("bg-emerald-600", "text-white", "font-bold", "bg-slate-200");
+    b.classList.add("text-slate-700");
   });
-  activeBtn.classList.add("bg-slate-200", "font-bold");
+  activeBtn.classList.remove("text-slate-700");
+  activeBtn.classList.add("bg-emerald-600", "text-white", "font-bold");
   try { localStorage.setItem("karar_text_size", size); } catch (e) {}
 }
 
-btnTextSm.onclick = () => setTextSize("14px", btnTextSm);
+btnTextSm.onclick = () => setTextSize("13px", btnTextSm);
 btnTextMd.onclick = () => setTextSize("16px", btnTextMd);
-btnTextLg.onclick = () => setTextSize("18px", btnTextLg);
+btnTextLg.onclick = () => setTextSize("20px", btnTextLg);
 
 function updateContrastState(isHigh) {
   if (isHigh) {
@@ -85,8 +87,9 @@ try {
     updateContrastState(true);
   }
   const savedSize = localStorage.getItem("karar_text_size");
-  if (savedSize === "14px") setTextSize("14px", btnTextSm);
-  else if (savedSize === "18px") setTextSize("18px", btnTextLg);
+  if (savedSize === "13px") setTextSize("13px", btnTextSm);
+  else if (savedSize === "20px") setTextSize("20px", btnTextLg);
+  else setTextSize("16px", btnTextMd);
 } catch (e) {}
 
 // File Selection & Client-Side Resizing
