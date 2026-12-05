@@ -3,26 +3,143 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Karar - Contract Safety for Migrant Workers</title>
+  <title>करार (Karar) - Migrant Worker Contract Safety</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col items-center justify-center p-4">
-  <main class="w-full max-w-md bg-white rounded-2xl shadow-md p-6 border border-slate-100 text-center">
-    <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 font-bold text-xl mb-4">
-      क
+<body id="app-body" class="bg-slate-50 text-slate-900 min-h-screen flex flex-col items-center p-3 sm:p-6 transition-all duration-200">
+  
+  <!-- Accessibility Toolbar (no-print) -->
+  <header class="w-full max-w-xl flex items-center justify-between py-2 border-b border-slate-200 mb-4 text-xs no-print">
+    <div class="flex items-center space-x-2">
+      <span class="font-bold text-emerald-700 text-sm">करार KARAR</span>
+      <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">Safe Audit</span>
     </div>
-    <h1 class="text-2xl font-bold tracking-tight text-slate-800">करार (Karar)</h1>
-    <p class="text-sm text-slate-500 mt-1">Contract Safety & Red-Flag Audit</p>
-    
-    <div class="mt-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs text-left">
-      <span class="font-bold">Notice:</span> Karar provides document extraction and checklist comparison only. It does not provide legal advice.
+    <div class="flex items-center space-x-2">
+      <!-- Text Size Buttons -->
+      <button id="btn-text-sm" class="px-2 py-1 bg-white border border-slate-300 rounded hover:bg-slate-100" aria-label="Small text">A-</button>
+      <button id="btn-text-md" class="px-2 py-1 bg-white border border-slate-300 rounded font-bold hover:bg-slate-100" aria-label="Default text">A</button>
+      <button id="btn-text-lg" class="px-2 py-1 bg-white border border-slate-300 rounded font-bold hover:bg-slate-100" aria-label="Large text">A+</button>
+      <!-- High Contrast Toggle -->
+      <button id="btn-contrast" class="px-2 py-1 bg-slate-800 text-white rounded hover:bg-slate-700" aria-label="Toggle High Contrast">Contrast</button>
     </div>
+  </header>
 
-    <div class="mt-6">
-      <div id="status-badge" class="inline-block px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-xs font-medium border border-emerald-200">
-        System Status: Operational (M0 Ready)
+  <!-- Main Container -->
+  <main class="w-full max-w-xl bg-white rounded-2xl shadow-md border border-slate-200 p-4 sm:p-6">
+    
+    <!-- Mandatory Safety Notice -->
+    <div class="p-3 mb-5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start space-x-2" role="note">
+      <span class="text-base font-bold">⚠️</span>
+      <div>
+        <span class="font-bold">Not Legal Advice:</span> Karar extracts document text and compares it against official standards. It does not replace legal counsel or government clearance.
       </div>
     </div>
+
+    <!-- Live Status / ARIA Region -->
+    <div id="aria-status" class="sr-only" aria-live="polite">Ready to upload contract.</div>
+
+    <!-- Step 1: Upload View -->
+    <section id="view-upload" class="space-y-4">
+      <div class="text-center py-4">
+        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800">Check Your Contract Before Signing</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">Take photos of your job contract or upload a PDF.</p>
+      </div>
+
+      <div class="border-2 border-dashed border-emerald-300 rounded-2xl p-6 text-center bg-emerald-50/50 hover:bg-emerald-50 transition cursor-pointer" id="dropzone">
+        <input type="file" id="file-input" accept="image/jpeg,image/png,application/pdf" multiple class="hidden" />
+        <div class="text-3xl mb-2">📸 📄</div>
+        <button type="button" id="btn-select-files" class="px-4 py-2 bg-emerald-600 text-white font-medium rounded-xl shadow-sm hover:bg-emerald-700 text-sm">
+          Take Photo or Upload Pages
+        </button>
+        <p class="text-xs text-slate-500 mt-2">Max 10 pages. Images auto-resized securely in your browser.</p>
+      </div>
+
+      <!-- Selected Pages List -->
+      <div id="pages-preview" class="space-y-2 hidden">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-600">
+          <span>Uploaded Pages (<span id="page-count">0</span>/10):</span>
+          <button id="btn-add-more" class="text-emerald-600 hover:underline">+ Add another page</button>
+        </div>
+        <div id="pages-list" class="grid grid-cols-3 gap-2"></div>
+
+        <!-- Language Preference -->
+        <div class="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
+          <span class="font-medium text-slate-700">Explanation Language:</span>
+          <select id="select-language" class="border border-slate-300 rounded-lg p-1 bg-white text-slate-800 text-xs">
+            <option value="ne">नेपाली (Nepali)</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+
+        <button id="btn-start-audit" class="w-full mt-3 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow transition text-sm">
+          Start Contract Audit
+        </button>
+      </div>
+    </section>
+
+    <!-- Progress View -->
+    <section id="view-progress" class="py-10 text-center space-y-4 hidden">
+      <div class="inline-block animate-spin text-4xl text-emerald-600">⏳</div>
+      <h2 id="progress-title" class="text-lg font-bold text-slate-800">Analyzing Document...</h2>
+      <p id="progress-desc" class="text-xs text-slate-500">Transcribing page images with Gemini...</p>
+      <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+        <div id="progress-bar" class="bg-emerald-600 h-2.5 rounded-full transition-all duration-300 w-1/4"></div>
+      </div>
+    </section>
+
+    <!-- Step 2: Audit Results View -->
+    <section id="view-results" class="space-y-6 hidden">
+      
+      <!-- Action Toolbar -->
+      <div class="flex items-center justify-between border-b pb-3 no-print">
+        <button id="btn-back-upload" class="text-xs text-slate-500 hover:text-slate-800 flex items-center space-x-1">
+          <span>← Check Another</span>
+        </button>
+        <button onclick="window.print()" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg text-xs font-semibold flex items-center space-x-1">
+          <span>🖨️ Print / Save PDF</span>
+        </button>
+      </div>
+
+      <!-- Plain Summary Card -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-base font-bold text-slate-800">📋 Summary (सरल सारांश)</h2>
+        </div>
+        <p id="res-summary" class="text-sm text-slate-700 leading-relaxed whitespace-pre-line"></p>
+      </div>
+
+      <!-- Sourced Red Flags Section -->
+      <div>
+        <h2 class="text-base font-bold text-slate-800 mb-3">🛡️ Safety Checklist (सुरक्षा जाँच)</h2>
+        <div id="res-flags" class="space-y-3"></div>
+      </div>
+
+      <!-- Key Extracted Terms Grid -->
+      <div>
+        <h2 class="text-base font-bold text-slate-800 mb-3">📑 Extracted Key Terms (मुख्य विवरण)</h2>
+        <div id="res-terms" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Recruiter Questions & Next Steps -->
+      <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
+        <h3 class="text-sm font-bold text-amber-900">❓ Questions to Ask Recruiter (एजेन्टलाई सोध्नुपर्ने कुराहरू)</h3>
+        <ul id="res-questions" class="list-disc list-inside text-xs text-amber-950 space-y-1"></ul>
+
+        <h3 class="text-sm font-bold text-amber-900 pt-2">🚀 Next Steps (अर्को कदम)</h3>
+        <ul id="res-steps" class="list-disc list-inside text-xs text-amber-950 space-y-1"></ul>
+      </div>
+
+      <!-- Official Emergency Contacts -->
+      <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+        <h3 class="font-bold text-emerald-900 mb-2">📞 Official Support Contacts (आधिकारिक सम्पर्क)</h3>
+        <div id="res-contacts" class="space-y-1 text-emerald-950"></div>
+      </div>
+
+    </section>
+
   </main>
+
+  <script src="/static/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,48 @@
+/* High Contrast Mode */
+body.high-contrast {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+body.high-contrast .bg-white {
+  background-color: #121212 !important;
+  color: #ffffff !important;
+  border-color: #444444 !important;
+}
+
+body.high-contrast .text-slate-900,
+body.high-contrast .text-slate-800,
+body.high-contrast .text-slate-700 {
+  color: #ffffff !important;
+}
+
+body.high-contrast .text-slate-500,
+body.high-contrast .text-slate-600 {
+  color: #cccccc !important;
+}
+
+body.high-contrast .border-slate-100,
+body.high-contrast .border-slate-200 {
+  border-color: #555555 !important;
+}
+
+/* Print Styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .shadow-md, .shadow-sm {
+    box-shadow: none !important;
+  }
+  .border {
+    border-color: #cccccc !important;
+  }
+}
