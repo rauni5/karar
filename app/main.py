@@ -1,5 +1,9 @@
 import os
 from typing import List
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -100,6 +104,8 @@ async def transcribe_document(
         result = transcribe_and_classify_pages(processed_pages)
         return result
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "GEMINI_ERROR", "message": str(e)},
@@ -115,6 +121,8 @@ def extract_terms(
         result = extract_contract_terms(req.transcript)
         return result
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "EXTRACT_ERROR", "message": str(e)},
@@ -130,6 +138,8 @@ def audit_contract_rules(
         result = check_rules_against_contract(req.transcript, req.terms)
         return result
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "CHECK_ERROR", "message": str(e)},
@@ -145,6 +155,8 @@ def explain_contract(
         result = generate_contract_explanation(req.terms, req.flags, language=req.language)
         return result
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "EXPLAIN_ERROR", "message": str(e)},
@@ -160,6 +172,8 @@ def ask_contract_question(
         result = answer_contract_question(req.question, req.transcript, language=req.language)
         return result
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": True, "code": "ASK_ERROR", "message": str(e)},

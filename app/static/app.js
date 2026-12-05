@@ -41,11 +41,53 @@ const askResponseBox = document.getElementById("ask-response-box");
 const askAnswerText = document.getElementById("ask-answer-text");
 const askQuotesContainer = document.getElementById("ask-quotes-container");
 
-// Accessibility Controls
-document.getElementById("btn-text-sm").onclick = () => { document.body.style.fontSize = "14px"; };
-document.getElementById("btn-text-md").onclick = () => { document.body.style.fontSize = "16px"; };
-document.getElementById("btn-text-lg").onclick = () => { document.body.style.fontSize = "18px"; };
-document.getElementById("btn-contrast").onclick = () => { document.body.classList.toggle("high-contrast"); };
+// Accessibility Controls & Contrast Toggle
+const btnTextSm = document.getElementById("btn-text-sm");
+const btnTextMd = document.getElementById("btn-text-md");
+const btnTextLg = document.getElementById("btn-text-lg");
+const btnContrast = document.getElementById("btn-contrast");
+const contrastLabel = document.getElementById("contrast-label");
+
+function setTextSize(size, activeBtn) {
+  document.body.style.fontSize = size;
+  [btnTextSm, btnTextMd, btnTextLg].forEach((b) => {
+    b.classList.remove("bg-slate-200", "font-bold");
+  });
+  activeBtn.classList.add("bg-slate-200", "font-bold");
+  try { localStorage.setItem("karar_text_size", size); } catch (e) {}
+}
+
+btnTextSm.onclick = () => setTextSize("14px", btnTextSm);
+btnTextMd.onclick = () => setTextSize("16px", btnTextMd);
+btnTextLg.onclick = () => setTextSize("18px", btnTextLg);
+
+function updateContrastState(isHigh) {
+  if (isHigh) {
+    document.body.classList.add("high-contrast");
+    if (contrastLabel) contrastLabel.textContent = "Contrast: ON";
+    btnContrast.setAttribute("aria-pressed", "true");
+  } else {
+    document.body.classList.remove("high-contrast");
+    if (contrastLabel) contrastLabel.textContent = "Contrast";
+    btnContrast.setAttribute("aria-pressed", "false");
+  }
+}
+
+btnContrast.onclick = () => {
+  const isHigh = !document.body.classList.contains("high-contrast");
+  updateContrastState(isHigh);
+  try { localStorage.setItem("karar_high_contrast", isHigh ? "true" : "false"); } catch (e) {}
+};
+
+// Restore saved accessibility preferences
+try {
+  if (localStorage.getItem("karar_high_contrast") === "true") {
+    updateContrastState(true);
+  }
+  const savedSize = localStorage.getItem("karar_text_size");
+  if (savedSize === "14px") setTextSize("14px", btnTextSm);
+  else if (savedSize === "18px") setTextSize("18px", btnTextLg);
+} catch (e) {}
 
 // File Selection & Client-Side Resizing
 btnSelectFiles.onclick = () => fileInput.click();

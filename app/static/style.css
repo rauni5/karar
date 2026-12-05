@@ -1,32 +1,152 @@
-/* High Contrast Mode */
+/* ========================================================
+   KARAR - ACCESSIBLE STYLESHEET & HIGH CONTRAST THEME
+   ======================================================== */
+
+/* Base Transitions */
+body {
+  transition: background-color 0.2s ease, color 0.2s ease, font-size 0.2s ease;
+}
+
+/* ========================================================
+   HIGH CONTRAST MODE (WCAG AAA Compliant Dark Contrast)
+   ======================================================== */
 body.high-contrast {
   background-color: #000000 !important;
   color: #ffffff !important;
 }
 
-body.high-contrast .bg-white {
-  background-color: #121212 !important;
+body.high-contrast header,
+body.high-contrast main,
+body.high-contrast footer {
+  background-color: #0a0a0a !important;
   color: #ffffff !important;
-  border-color: #444444 !important;
+  border-color: #4b5563 !important;
 }
 
+/* Base Card & Container Overrides */
+body.high-contrast .bg-white,
+body.high-contrast .bg-slate-50,
+body.high-contrast .bg-slate-100,
+body.high-contrast .bg-slate-200 {
+  background-color: #121824 !important;
+  color: #ffffff !important;
+  border-color: #4b5563 !important;
+}
+
+/* Text Hierarchy in High Contrast */
 body.high-contrast .text-slate-900,
 body.high-contrast .text-slate-800,
-body.high-contrast .text-slate-700 {
+body.high-contrast .text-slate-700,
+body.high-contrast .text-slate-600,
+body.high-contrast .text-slate-500,
+body.high-contrast .text-slate-400 {
+  color: #f1f5f9 !important;
+}
+
+/* Safety & Warning Alerts (Amber / Concern) */
+body.high-contrast .bg-amber-50,
+body.high-contrast .bg-amber-100,
+body.high-contrast .bg-amber-50\/50,
+body.high-contrast .bg-amber-50\/70 {
+  background-color: #2e1a05 !important;
+  color: #fef08a !important;
+  border-color: #facc15 !important;
+}
+
+body.high-contrast .text-amber-700,
+body.high-contrast .text-amber-800,
+body.high-contrast .text-amber-900,
+body.high-contrast .text-amber-950 {
+  color: #fef08a !important;
+}
+
+/* Success & Compliant Highlights (Emerald) */
+body.high-contrast .bg-emerald-50,
+body.high-contrast .bg-emerald-100,
+body.high-contrast .bg-emerald-50\/50 {
+  background-color: #032b1f !important;
+  color: #a7f3d0 !important;
+  border-color: #34d399 !important;
+}
+
+body.high-contrast .text-emerald-600,
+body.high-contrast .text-emerald-700,
+body.high-contrast .text-emerald-800,
+body.high-contrast .text-emerald-900,
+body.high-contrast .text-emerald-950 {
+  color: #6ee7b7 !important;
+}
+
+/* Info & Interactive Highlights (Indigo) */
+body.high-contrast .bg-indigo-50,
+body.high-contrast .bg-indigo-100,
+body.high-contrast .bg-indigo-50\/70 {
+  background-color: #17153a !important;
+  color: #e0e7ff !important;
+  border-color: #818cf8 !important;
+}
+
+body.high-contrast .text-indigo-800,
+body.high-contrast .text-indigo-900,
+body.high-contrast .text-indigo-950 {
+  color: #c7d2fe !important;
+}
+
+/* Inputs & Form Elements */
+body.high-contrast input,
+body.high-contrast select,
+body.high-contrast textarea {
+  background-color: #111827 !important;
+  color: #ffffff !important;
+  border-color: #94a3b8 !important;
+}
+
+body.high-contrast input::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Buttons in High Contrast */
+body.high-contrast .bg-white {
+  background-color: #1e293b !important;
   color: #ffffff !important;
 }
 
-body.high-contrast .text-slate-500,
-body.high-contrast .text-slate-600 {
-  color: #cccccc !important;
+body.high-contrast #btn-contrast {
+  background-color: #facc15 !important;
+  color: #000000 !important;
+  font-weight: 800 !important;
+  border: 2px solid #ffffff !important;
 }
 
+body.high-contrast #btn-text-sm,
+body.high-contrast #btn-text-md,
+body.high-contrast #btn-text-lg {
+  background-color: #1f2937 !important;
+  color: #ffffff !important;
+  border-color: #6b7280 !important;
+}
+
+/* Quotes & Code Blockquotes */
+body.high-contrast blockquote,
+body.high-contrast .bg-white\/80 {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+  border-left-color: #38bdf8 !important;
+}
+
+/* Borders */
+body.high-contrast .border,
+body.high-contrast .border-t,
+body.high-contrast .border-b,
 body.high-contrast .border-slate-100,
-body.high-contrast .border-slate-200 {
-  border-color: #555555 !important;
+body.high-contrast .border-slate-200,
+body.high-contrast .border-slate-300 {
+  border-color: #4b5563 !important;
 }
 
-/* Print Styles */
+/* ========================================================
+   PRINT STYLESHEET (Clean Black & White for Workers)
+   ======================================================== */
 @media print {
   .no-print {
     display: none !important;
@@ -34,15 +154,22 @@ body.high-contrast .border-slate-200 {
   body {
     background-color: #ffffff !important;
     color: #000000 !important;
-    font-size: 12pt;
+    font-size: 11pt !important;
+    padding: 0 !important;
+  }
+  main {
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
   .print-only {
     display: block !important;
   }
-  .shadow-md, .shadow-sm {
+  .shadow-md, .shadow-lg, .shadow-xl, .shadow-sm {
     box-shadow: none !important;
   }
-  .border {
-    border-color: #cccccc !important;
+  .border, .border-2 {
+    border-color: #999999 !important;
   }
 }

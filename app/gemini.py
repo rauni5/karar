@@ -1,13 +1,18 @@
 import io
 import json
+import logging
 import os
 import time
+import traceback
 from typing import Dict, List, Optional, Tuple
 from PIL import Image
 from google import genai
 from google.genai import types
 from pydantic import ValidationError
 from app.rules import OFFICIAL_CONTACTS, OFFICIAL_RULES
+
+logger = logging.getLogger("karar")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 from app.schemas import (
     AskResponse,
     CheckResponse,
@@ -22,7 +27,7 @@ from app.schemas import (
 
 
 def get_gemini_client() -> genai.Client:
-    api_key = os.getenv("GEMINI_API_KEY", "dummy_key_if_unset")
+    api_key = os.getenv("GEMINI_API_KEY") or "dummy_key_if_unset"
     return genai.Client(api_key=api_key)
 
 
@@ -44,7 +49,7 @@ def optimize_image_bytes(image_bytes: bytes, max_dim: int = 2000) -> Tuple[bytes
         return image_bytes, "application/pdf"
 
 
-def run_gemini_with_retry(fn, max_retries: int = 3, initial_delay: float = 1.0):
+def run_gemini_with_retry(fn, max_retries: int = 5, initial_delay: float = 1.0):
     delay = initial_delay
     last_err = None
     for attempt in range(max_retries):
@@ -52,10 +57,39 @@ def run_gemini_with_retry(fn, max_retries: int = 3, initial_delay: float = 1.0):
             return fn()
         except Exception as e:
             last_err = e
+            logger.warning(f"Gemini call failed (attempt {attempt + 1}/{max_retries}): {e}")
             if attempt == max_retries - 1:
                 raise last_err
             time.sleep(delay)
-            delay *= 2.0
+            delay = min(delay * 2.0, 8.0)
+
+
+def call_models_with_fallback(client: genai.Client, contents, config):
+    models = [GEMINI_MODEL, "gemini-3.8-flash", "gemini-flash-lite-latest"]
+    seen = set()
+    ordered_models = []
+    for m in models:
+        if m and m not in seen:
+            seen.add(m)
+            ordered_models.append(m)
+
+    last_e = None
+    for m in ordered_models:
+        try:
+            return client.models.generate_content(
+                model=m,
+                contents=contents,
+                config=config,
+            )
+        except Exception as e:
+            last_e = e
+            err_str = str(e)
+            if "503" in err_str or "429" in err_str or "UNAVAILABLE" in err_str or "RESOURCE_EXHAUSTED" in err_str or "404" in err_str:
+                logger.warning(f"Model {m} encountered transient issue ({err_str[:60]}), trying fallback...")
+                continue
+            raise e
+    if last_e:
+        raise last_e
 
 
 def transcribe_and_classify_pages(pages_data: List[Tuple[bytes, str]]) -> TranscribeResponse:
@@ -76,8 +110,8 @@ def transcribe_and_classify_pages(pages_data: List[Tuple[bytes, str]]) -> Transc
     )
 
     def _call():
-        return client.models.generate_content(
-            model="gemini-2.5-flash",
+        return call_models_with_fallback(
+            client=client,
             contents=[*parts, "Analyze and transcribe the attached document pages."],
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
@@ -120,8 +154,8 @@ def extract_contract_terms(transcript: List[PageTranscript]) -> ExtractResponse:
         if extra_instruction:
             contents.append(f"PREVIOUS VALIDATION ERROR: {extra_instruction}\nPlease fix and output valid JSON.")
 
-        return client.models.generate_content(
-            model="gemini-2.5-flash",
+        return call_models_with_fallback(
+            client=client,
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
@@ -172,8 +206,8 @@ def check_rules_against_contract(transcript: List[PageTranscript], terms: Contra
     )
 
     def _call():
-        return client.models.generate_content(
-            model="gemini-2.5-flash",
+        return call_models_with_fallback(
+            client=client,
             contents=[prompt],
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
@@ -221,8 +255,8 @@ def generate_contract_explanation(
     )
 
     def _call():
-        return client.models.generate_content(
-            model="gemini-2.5-flash",
+        return call_models_with_fallback(
+            client=client,
             contents=[prompt],
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
@@ -262,8 +296,8 @@ def answer_contract_question(
     prompt = f"Contract Transcript:\n{transcript_text}\n\nUser Question: {question}"
 
     def _call():
-        return client.models.generate_content(
-            model="gemini-2.5-flash",
+        return call_models_with_fallback(
+            client=client,
             contents=[prompt],
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
